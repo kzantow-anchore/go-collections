@@ -5,6 +5,30 @@ import (
 	"testing"
 )
 
+func Test_SetAsProperty(t *testing.T) {
+	type typ struct {
+		set Set[string]
+	}
+
+	p := typ{}
+
+	p.set.Add("a")
+
+	if !p.set.Contains("a") {
+		t.Error("set should contain 'a' without being instantiated")
+	}
+}
+
+func Test_UninitializedSet(t *testing.T) {
+	var s Set[string]
+
+	s.Add("a")
+
+	if !s.Contains("a") {
+		t.Error("set should contain 'a' without being instantiated")
+	}
+}
+
 func TestNewSet(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -34,8 +58,8 @@ func TestNewSet(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := NewSet(tt.items...)
-			if len(s) != tt.expectedSize {
-				t.Errorf("expected size %d, got %d", tt.expectedSize, len(s))
+			if s.Len() != tt.expectedSize {
+				t.Errorf("expected size %d, got %d", tt.expectedSize, s.Len())
 			}
 			for _, item := range tt.shouldContain {
 				if !s.Contains(item) {
@@ -48,8 +72,8 @@ func TestNewSet(t *testing.T) {
 
 func TestNewSet_String(t *testing.T) {
 	s := NewSet("a", "b", "c")
-	if len(s) != 3 {
-		t.Errorf("expected size 3, got %d", len(s))
+	if s.Len() != 3 {
+		t.Errorf("expected size 3, got %d", s.Len())
 	}
 	if !s.Contains("a") || !s.Contains("b") || !s.Contains("c") {
 		t.Error("set should contain all initial string items")
@@ -98,8 +122,8 @@ func TestAdd(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := NewSet(tt.initial...)
 			s.Add(tt.toAdd...)
-			if len(s) != tt.expectedSize {
-				t.Errorf("expected size %d, got %d", tt.expectedSize, len(s))
+			if s.Len() != tt.expectedSize {
+				t.Errorf("expected size %d, got %d", tt.expectedSize, s.Len())
 			}
 			for _, item := range tt.shouldContain {
 				if !s.Contains(item) {
@@ -160,8 +184,8 @@ func TestRemove(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := NewSet(tt.initial...)
 			s.Remove(tt.toRemove...)
-			if len(s) != tt.expectedSize {
-				t.Errorf("expected size %d, got %d", tt.expectedSize, len(s))
+			if s.Len() != tt.expectedSize {
+				t.Errorf("expected size %d, got %d", tt.expectedSize, s.Len())
 			}
 			for _, item := range tt.shouldContain {
 				if !s.Contains(item) {
@@ -233,8 +257,8 @@ func TestContains_AfterRemove(t *testing.T) {
 
 func TestSet_Bool(t *testing.T) {
 	s := NewSet(true, false)
-	if len(s) != 2 {
-		t.Errorf("expected size 2, got %d", len(s))
+	if s.Len() != 2 {
+		t.Errorf("expected size 2, got %d", s.Len())
 	}
 	if !s.Contains(true) || !s.Contains(false) {
 		t.Error("set should contain both boolean values")
@@ -246,8 +270,8 @@ func TestSet_Struct(t *testing.T) {
 		X, Y int
 	}
 	s := NewSet(Point{1, 2}, Point{3, 4})
-	if len(s) != 2 {
-		t.Errorf("expected size 2, got %d", len(s))
+	if s.Len() != 2 {
+		t.Errorf("expected size 2, got %d", s.Len())
 	}
 	if !s.Contains(Point{1, 2}) {
 		t.Error("set should contain Point{1, 2}")
@@ -294,8 +318,8 @@ func TestSetOperations(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := tt.operations()
-			if len(s) != tt.expectedSize {
-				t.Errorf("expected size %d, got %d", tt.expectedSize, len(s))
+			if s.Len() != tt.expectedSize {
+				t.Errorf("expected size %d, got %d", tt.expectedSize, s.Len())
 			}
 			for _, item := range tt.shouldContain {
 				if !s.Contains(item) {
@@ -410,6 +434,82 @@ func TestSubset(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestValues(t *testing.T) {
+	tests := []struct {
+		name          string
+		items         []int
+		expectedSize  int
+		shouldContain []int
+	}{
+		{
+			name:         "empty set",
+			items:        []int{},
+			expectedSize: 0,
+		},
+		{
+			name:          "single item",
+			items:         []int{1},
+			expectedSize:  1,
+			shouldContain: []int{1},
+		},
+		{
+			name:          "multiple items",
+			items:         []int{1, 2, 3},
+			expectedSize:  3,
+			shouldContain: []int{1, 2, 3},
+		},
+		{
+			name:          "duplicates in input",
+			items:         []int{1, 1, 2, 2, 3},
+			expectedSize:  3,
+			shouldContain: []int{1, 2, 3},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := NewSet(tt.items...)
+			collected := NewSet[int]()
+			for v := range s.Values() {
+				collected.Add(v)
+			}
+			if collected.Len() != tt.expectedSize {
+				t.Errorf("expected %d values, got %d", tt.expectedSize, collected.Len())
+			}
+			for _, item := range tt.shouldContain {
+				if !collected.Contains(item) {
+					t.Errorf("expected values to contain %d", item)
+				}
+			}
+		})
+	}
+
+	t.Run("break stops iteration", func(t *testing.T) {
+		s := NewSet(1, 2, 3, 4, 5)
+		count := 0
+		for range s.Values() {
+			count++
+			if count == 2 {
+				break
+			}
+		}
+		if count != 2 {
+			t.Errorf("expected iteration to stop at 2, got %d", count)
+		}
+	})
+
+	t.Run("nil receiver", func(t *testing.T) {
+		var s *Set[int]
+		count := 0
+		for range s.Values() {
+			count++
+		}
+		if count != 0 {
+			t.Errorf("expected 0 values from nil set, got %d", count)
+		}
+	})
 }
 
 func TestSorted(t *testing.T) {
